@@ -19,7 +19,9 @@ try:
 except (RuntimeError, AttributeError, KeyError):
     # If not in app context, import directly
     try:
-        from src.app import app, db, User, bcrypt
+        from src.wsgi import app
+        from src.extensions import db, bcrypt
+        from src.app import User
     except ImportError as e:
         print(f"Error: Could not import required modules: {e}")
         print("Make sure create_admin.py is runnable and PYTHONPATH is set.")

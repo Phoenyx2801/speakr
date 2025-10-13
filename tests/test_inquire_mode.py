@@ -8,7 +8,9 @@ import sys
 # Add the parent directory to the path to import app
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from src.app import app, db, User, Recording, TranscriptChunk, InquireSession, Tag
+from src.wsgi import app
+from src.extensions import db
+from src.app import User, Recording, TranscriptChunk, InquireSession, Tag
 
 def test_database_models():
     """Test that the new database models work correctly."""

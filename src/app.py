@@ -83,7 +83,9 @@ elif not ENABLE_INQUIRE_MODE:
     print("ℹ️  Inquire Mode: Disabled (set ENABLE_INQUIRE_MODE=true to enable)")
 
 # Configure logging
-log_level = os.environ.get('LOG_LEVEL', 'INFO').upper()
+log_level = os.environ.get('LOG_LEVEL', 'INFO')
+# Normalize potential quotes from .env (e.g., LOG_LEVEL="INFO")
+log_level = log_level.strip().strip('"').strip("'").upper()
 handler = logging.StreamHandler(sys.stdout)
 handler.setLevel(log_level)
 formatter = logging.Formatter('%(asctime)s - %(name)s - %(levelname)s - %(message)s')
@@ -99,13 +101,8 @@ app_logger = logging.getLogger('werkzeug')
 app_logger.setLevel(log_level)
 app_logger.addHandler(handler)
 
-# --- Rate Limiting Setup (will be configured after app creation) ---
-# TEMPORARILY INCREASED FOR TESTING - REVERT FOR PRODUCTION!
-limiter = Limiter(
-    get_remote_address,
-    app=None,  # Defer initialization
-    default_limits=["5000 per day", "1000 per hour"]  # Increased from 200/day, 50/hour for testing
-)
+# --- Rate Limiting Setup (centralized) ---
+from src.extensions import limiter
 
 def auto_close_json(json_string):
     """
@@ -300,8 +297,8 @@ def extract_json_object(text):
     # Return original if no JSON structure found
     return text
 
-# Initialize Flask-Bcrypt
-bcrypt = Bcrypt()
+# Initialize Flask-Bcrypt (centralized instance)
+from src.extensions import bcrypt
 
 # Helper function to convert markdown to HTML
 def sanitize_html(text):
@@ -574,18 +571,18 @@ app.config['SESSION_COOKIE_SECURE'] = False  # Allow HTTP for local network usag
 app.config['SESSION_COOKIE_HTTPONLY'] = True  # Still protect against XSS
 app.config['SESSION_COOKIE_SAMESITE'] = 'Lax'  # CSRF protection
 
-db = SQLAlchemy()
+from src.extensions import db, login_manager, bcrypt, limiter, csrf
+
 db.init_app(app)
 
 # Initialize Flask-Login and other extensions
-login_manager = LoginManager()
 login_manager.init_app(app)
 login_manager.login_view = 'login'
 login_manager.login_message_category = 'info'
 bcrypt.init_app(app)
 limiter.init_app(app)  # Initialize the limiter (uses in-memory storage by default)
 
-csrf = CSRFProtect(app)
+csrf.init_app(app)
 
 # Add context processor to make 'now' available to all templates
 @app.context_processor
